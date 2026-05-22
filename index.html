@@ -3,411 +3,449 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Ants on a Polygon — Smooth Animation</title>
+<title>Ants on a Polygon — Random Walk Lab</title>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+  startup: { typeset: false }
+};
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 <style>
 :root{
-  --bg:#0f172a;--card:#0b1220;--accent:#7dd3fc;--muted:#94a3b8;
+  --bg0:#020617;
+  --bg1:#07111f;
+  --panel:rgba(15,23,42,.76);
+  --panel2:rgba(30,41,59,.72);
+  --ink:#e5f2ff;
+  --muted:#9fb3c8;
+  --line:rgba(148,163,184,.28);
+  --cyan:#67e8f9;
+  --blue:#60a5fa;
+  --purple:#a78bfa;
+  --pink:#f472b6;
+  --lime:#a3e635;
+  --red:#fb7185;
+  --gold:#fbbf24;
+  --shadow:0 24px 80px rgba(0,0,0,.38);
 }
-body{font-family:Inter,ui-sans-serif,system-ui,Arial,Helvetica;background:var(--bg);color:#e6eef8;margin:0;padding:24px;}
-.container{max-width:980px;margin:0 auto}
-h1{margin:0 0 12px;font-size:20px}
-.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
-input[type=number]{width:90px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:#051125;color:inherit}
-button{background:var(--accent);border:none;padding:8px 12px;border-radius:8px;color:#022;cursor:pointer;font-weight:600}
-button.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
-.card{background:var(--card);padding:14px;border-radius:12px;margin-bottom:12px}
-#canvasWrap{display:flex;gap:12px;align-items:flex-start}
-canvas{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);border-radius:10px}
-.results{min-width:260px}
-.stat{font-size:14px;margin:6px 0}
-.progress{height:10px;background:rgba(255,255,255,0.03);border-radius:6px;overflow:hidden}
-.progress > i{display:block;height:100%;background:linear-gradient(90deg,#7dd3fc,#60a5fa);width:0%}
-.small{font-size:12px;color:var(--muted)}
-.footer{margin-top:10px;color:#cbd5e1;font-size:13px;line-height:1.4}
-.footer p strong{color:#7dd3fc;}
-.footer div{text-align:center;}
-.history{margin-top:8px;max-height:160px;overflow:auto;border-radius:8px;padding:8px;background:rgba(0,0,0,0.25)}
-table{width:100%;border-collapse:collapse}
-th,td{padding:6px;text-align:left;font-size:13px}
-th{color:var(--muted);font-weight:600}
-
-#histogram{width:100%;height:240px;margin-top:20px;border-radius:10px;}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{
+  margin:0;
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(circle at 18% 12%, rgba(103,232,249,.20), transparent 32rem),
+    radial-gradient(circle at 88% 0%, rgba(167,139,250,.20), transparent 31rem),
+    radial-gradient(circle at 60% 102%, rgba(244,114,182,.12), transparent 34rem),
+    linear-gradient(145deg,var(--bg0),var(--bg1) 48%,#111827);
+  overflow-x:hidden;
+}
+body::before{
+  content:"";
+  position:fixed; inset:0; pointer-events:none; opacity:.23;
+  background-image:
+    linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+  background-size:44px 44px;
+  mask-image:linear-gradient(to bottom, black, transparent 85%);
+}
+.container{width:min(1180px,94vw); margin:0 auto; padding:24px 0 42px; position:relative; z-index:1}
+.hero{
+  position:relative; overflow:hidden;
+  border:1px solid var(--line);
+  border-radius:28px;
+  padding:28px clamp(18px,4vw,42px);
+  background:
+    linear-gradient(135deg, rgba(103,232,249,.18), rgba(96,165,250,.08) 45%, rgba(244,114,182,.13)),
+    rgba(15,23,42,.68);
+  box-shadow:var(--shadow);
+  backdrop-filter:blur(18px);
+}
+.hero::after{
+  content:"↺  ±1  random walks";
+  position:absolute; right:clamp(12px,4vw,42px); bottom:-.5rem;
+  font-weight:950; font-size:clamp(2.5rem,8vw,6.5rem);
+  letter-spacing:-.08em; color:white; opacity:.06; white-space:nowrap;
+}
+.eyebrow{font-size:.78rem; font-weight:900; letter-spacing:.16em; text-transform:uppercase; color:var(--cyan); margin-bottom:8px}
+h1{font-size:clamp(2.2rem,5vw,4.7rem); line-height:.94; margin:0; letter-spacing:-.055em}
+.subtitle{max-width:760px; color:#cbd5e1; font-size:clamp(.98rem,1.6vw,1.12rem); line-height:1.55; margin:14px 0 0; font-weight:650}
+.hero-actions{display:flex; flex-wrap:wrap; gap:10px; margin-top:20px}
+.grid{display:grid; grid-template-columns: minmax(0,1.35fr) minmax(300px,.65fr); gap:16px; margin-top:16px; align-items:start}
+.card{
+  border:1px solid var(--line);
+  border-radius:22px;
+  background:var(--panel);
+  box-shadow:0 18px 50px rgba(0,0,0,.25);
+  backdrop-filter:blur(16px);
+}
+.controls{padding:16px; margin-top:16px}
+.control-grid{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; align-items:end}
+.field{display:grid; gap:6px}
+label{font-size:.78rem; text-transform:uppercase; letter-spacing:.08em; font-weight:900; color:var(--muted)}
+input[type=number], input[type=range], select{
+  width:100%; min-height:40px; border-radius:12px; border:1px solid rgba(148,163,184,.38);
+  background:rgba(2,6,23,.58); color:var(--ink); padding:8px 10px; font-weight:800; outline:none;
+}
+input[type=checkbox]{transform:scale(1.18); accent-color:var(--cyan)}
+.check-field{display:flex; gap:10px; align-items:center; min-height:40px; padding:8px 10px; border-radius:12px; background:rgba(2,6,23,.35); border:1px solid rgba(148,163,184,.22)}
+.button-row{display:flex; flex-wrap:wrap; gap:9px; margin-top:14px}
+button{
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:13px;
+  padding:10px 14px;
+  color:#06111f;
+  background:linear-gradient(135deg,var(--cyan),var(--blue));
+  font-weight:950; cursor:pointer; box-shadow:0 10px 24px rgba(96,165,250,.18);
+  transition:transform .15s ease, filter .15s ease, box-shadow .15s ease;
+}
+button:hover{transform:translateY(-2px); filter:brightness(1.07); box-shadow:0 14px 30px rgba(103,232,249,.24)}
+button:active{transform:translateY(0)}
+button.secondary{background:rgba(15,23,42,.6); color:var(--ink); box-shadow:none}
+button.warn{background:linear-gradient(135deg,#fb7185,#f97316); color:white}
+button.good{background:linear-gradient(135deg,#a3e635,#22c55e); color:#07111f}
+button.purple{background:linear-gradient(135deg,#c4b5fd,#a78bfa); color:#0f1024}
+button:disabled{opacity:.55; cursor:not-allowed; transform:none}
+.plot-card{padding:14px; position:relative; overflow:hidden}
+#polyCanvas{width:100%; height:430px; display:block; border-radius:18px; background:rgba(2,6,23,.34); border:1px solid rgba(148,163,184,.20)}
+.canvas-caption{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px; color:var(--muted); font-size:.86rem; font-weight:750}
+.stats{padding:16px; display:grid; gap:12px}
+.stat-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.stat-card{padding:12px; border-radius:16px; background:rgba(2,6,23,.42); border:1px solid rgba(148,163,184,.20)}
+.stat-card .label{font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.09em; font-weight:950; margin-bottom:4px}
+.stat-card .value{font-size:1.35rem; font-weight:950; letter-spacing:-.04em}
+.stat-card.wide{grid-column:1/-1}
+.progress{height:12px; background:rgba(2,6,23,.55); border-radius:999px; overflow:hidden; border:1px solid rgba(148,163,184,.20)}
+.progress>i{display:block; height:100%; width:0%; background:linear-gradient(90deg,var(--cyan),var(--purple),var(--pink)); box-shadow:0 0 18px rgba(103,232,249,.65)}
+.history{max-height:220px; overflow:auto; border-radius:16px; background:rgba(2,6,23,.35); border:1px solid rgba(148,163,184,.18)}
+table{width:100%; border-collapse:collapse}
+th,td{padding:8px 10px; border-bottom:1px solid rgba(148,163,184,.14); font-size:.86rem} th{text-align:left; color:var(--muted); font-size:.72rem; letter-spacing:.09em; text-transform:uppercase}
+.hist-card{grid-column:1/-1; padding:16px}
+#histogram{width:100%; height:300px; display:block; border-radius:18px; background:rgba(2,6,23,.34); border:1px solid rgba(148,163,184,.20)}
+.explain{grid-column:1/-1; padding:18px 20px; color:#dbeafe; line-height:1.55}
+.explain h2{margin:0 0 8px; letter-spacing:-.03em}.explain p{margin:8px 0;color:#cbd5e1}.formula{margin-top:12px; padding:12px; border-radius:16px; background:rgba(2,6,23,.38); border:1px solid rgba(148,163,184,.18); overflow:auto}
+.badge{display:inline-flex; align-items:center; gap:6px; border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.08); color:#dbeafe; border-radius:999px; padding:6px 10px; font-weight:900; font-size:.78rem}
+.legend-dot{width:11px; height:11px; border-radius:999px; display:inline-block}.red{background:var(--red)}.lime{background:var(--lime)}
+.small{font-size:.82rem;color:var(--muted)}
+.hidden{display:none!important}
+@media(max-width:920px){.grid{grid-template-columns:1fr}.control-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#polyCanvas{height:360px}.hero::after{display:none}}
+@media(max-width:560px){.container{width:94vw;padding-top:14px}.control-grid{grid-template-columns:1fr}.button-row button{flex:1 1 42%}.stat-grid{grid-template-columns:1fr}#polyCanvas{height:310px}.canvas-caption{align-items:flex-start; flex-direction:column}}
 </style>
-
-<!-- MathJax -->
-<script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
-<script id="MathJax-script" async
-  src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 </head>
 <body>
 <div class="container">
-<h1>Ants on a Polygon — Smooth Animation</h1>
+  <section class="hero">
+    <div class="eyebrow">Interactive Random Walk Lab</div>
+    <h1>Ants on a Polygon</h1>
+    <p class="subtitle">Two ants start on vertices of a regular polygon. Each round, each ant randomly walks one edge clockwise or counterclockwise. The simulation stops when they meet at a vertex or pass through each other on an edge.</p>
+    <div class="hero-actions">
+      <span class="badge"><span class="legend-dot red"></span> Ant A</span>
+      <span class="badge"><span class="legend-dot lime"></span> Ant B</span>
+      <span class="badge">Space = animate</span>
+      <span class="badge">R = reset</span>
+    </div>
+  </section>
 
-<div class="card controls">
-<label class="small">Number of sides (n): <input id="nSides" type="number" min="3" value="5"></label>
-<label class="small">Starting vertex A: <input id="startA" type="number" min="0" value="0"></label>
-<label class="small">Place B opposite? <input id="autoOpp" type="checkbox" checked></label>
-<button id="btn1">Run ×1</button>
-<button id="btn10">Run ×10</button>
-<button id="btn50">Run ×50</button>
-<button id="btn1000">Run ×1000</button>
-<button id="animate" class="secondary">Animate single sim</button>
-<button id="reset" class="secondary">Reset</button>
-<label class="small">Histogram cutoff: <input id="cutoff" type="number" min="1" value="50"></label>
+  <section class="card controls">
+    <div class="control-grid">
+      <div class="field"><label for="nSides">Number of sides</label><input id="nSides" type="number" min="3" max="200" value="5"></div>
+      <div class="field"><label for="startA">Start vertex A</label><input id="startA" type="number" min="0" value="0"></div>
+      <div class="field"><label for="startB">Start vertex B</label><input id="startB" type="number" min="0" value="2"></div>
+      <div class="field"><label>Starting setup</label><div class="check-field"><input id="autoOpp" type="checkbox" checked><span class="small">Place B opposite/far away</span></div></div>
+      <div class="field"><label for="speed">Animation speed</label><input id="speed" type="range" min="8" max="70" value="28"></div>
+      <div class="field"><label for="batchSize">Custom batch</label><input id="batchSize" type="number" min="1" max="100000" value="5000"></div>
+      <div class="field"><label for="cutoff">Histogram cutoff</label><input id="cutoff" type="number" min="5" value="50"></div>
+      <div class="field"><label for="showTrails">Trails</label><div class="check-field"><input id="showTrails" type="checkbox" checked><span class="small">Show recent paths</span></div></div>
+    </div>
+    <div class="button-row">
+      <button id="btn1">Run ×1</button>
+      <button id="btn10">Run ×10</button>
+      <button id="btn50">Run ×50</button>
+      <button id="btn1000">Run ×1000</button>
+      <button id="btnCustom" class="good">Run Custom</button>
+      <button id="animate" class="purple">Animate Single Sim</button>
+      <button id="reset" class="warn">Reset</button>
+      <button id="savePng" class="secondary">Save PNG</button>
+    </div>
+  </section>
+
+  <main class="grid">
+    <section class="card plot-card">
+      <canvas id="polyCanvas"></canvas>
+      <div class="canvas-caption">
+        <span id="setupText">—</span>
+        <span id="statusText">Ready.</span>
+      </div>
+    </section>
+
+    <aside class="card stats">
+      <div class="stat-grid">
+        <div class="stat-card"><div class="label">Last run</div><div class="value" id="lastRun">—</div></div>
+        <div class="stat-card"><div class="label">Total sims</div><div class="value" id="total">0</div></div>
+        <div class="stat-card"><div class="label">Mean rounds</div><div class="value" id="mean">—</div></div>
+        <div class="stat-card"><div class="label">Median</div><div class="value" id="median">—</div></div>
+        <div class="stat-card wide"><div class="label">Min / Max</div><div class="value" id="minmax">—</div></div>
+      </div>
+      <div>
+        <div class="small" style="margin-bottom:6px;font-weight:900;">Most recent run relative to histogram cutoff</div>
+        <div class="progress"><i id="progressBar"></i></div>
+      </div>
+      <div class="history"><table><thead><tr><th>#</th><th>Rounds</th></tr></thead><tbody id="histBody"></tbody></table></div>
+    </aside>
+
+    <section class="card hist-card"><canvas id="histogram"></canvas></section>
+
+    <section class="card explain">
+      <h2>What is happening?</h2>
+      <p>This is a random walk on a cycle graph. Each ant independently chooses left or right every round. They meet if they land on the same vertex, and they also count as meeting if they swap positions across one edge during the same round.</p>
+      <p>Try changing the number of sides. Larger polygons usually take longer, and the histogram shows the distribution of stopping times.</p>
+      <div class="formula">
+        \[
+          A_{t+1}=A_t\pm1\pmod n, \qquad B_{t+1}=B_t\pm1\pmod n
+        \]
+        \[
+          \text{stop if } A_{t+1}=B_{t+1}\text{ or }(A_{t+1}=B_t\text{ and }B_{t+1}=A_t).
+        \]
+      </div>
+    </section>
+  </main>
 </div>
-
-<div class="card" id="canvasWrap">
-<canvas id="polyCanvas" width="580" height="340"></canvas>
-
-<div class="results">
-<div class="stat"><strong>Last run:</strong> <span id="lastRun">—</span></div>
-<div class="stat"><strong>Mean rounds:</strong> <span id="mean">—</span></div>
-<div class="stat"><strong>Median:</strong> <span id="median">—</span></div>
-<div class="stat"><strong>Min / Max:</strong> <span id="minmax">—</span></div>
-<div class="stat"><strong>Total sims:</strong> <span id="total">0</span></div>
-<div class="stat small">Progress:</div>
-<div class="progress"><i id="progressBar"></i></div>
-
-<div class="history" id="history">
-<table><thead><tr><th>#</th><th>Rounds</th></tr></thead><tbody id="histBody"></tbody></table>
-</div>
-</div>
-</div>
-
-<canvas id="histogram"></canvas>
-
-
-
 
 <script>
-/* -------------------- Utility -------------------- */
 const $ = id => document.getElementById(id);
 const canvas = $('polyCanvas');
 const ctx = canvas.getContext('2d');
 const histCanvas = $('histogram');
 const hctx = histCanvas.getContext('2d');
-
 let cumulativeResults = [];
+let currentVerts = [];
+let currentAnts = null;
+let trails = [];
+let animating = false;
 
-function mod(a,m){return ((a % m)+m)%m;}
-function oppositeIndex(n,a){return n%2===0? mod(a+n/2,n):mod(a+Math.floor(n/2),n);}
+function mod(a,m){ return ((a % m) + m) % m; }
+function oppositeIndex(n,a){ return mod(a + Math.floor(n/2), n); }
+function fmt(x,d=3){ return Number.isFinite(x) ? x.toFixed(d) : '—'; }
+function mean(a){ return a.reduce((s,x)=>s+x,0)/a.length; }
+function median(a){ const s=[...a].sort((x,y)=>x-y); const m=Math.floor(s.length/2); return s.length%2 ? s[m] : (s[m-1]+s[m])/2; }
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+function getSettings(){
+  const n = Math.max(3, Math.min(200, parseInt($('nSides').value)||5));
+  $('nSides').value = n;
+  const a = mod(parseInt($('startA').value)||0, n);
+  $('startA').value = a;
+  let b;
+  if ($('autoOpp').checked) {
+    b = oppositeIndex(n,a);
+    $('startB').value = b;
+    $('startB').disabled = true;
+  } else {
+    $('startB').disabled = false;
+    b = mod(parseInt($('startB').value)||0, n);
+    $('startB').value = b;
+  }
+  return {n,a,b};
+}
 
 function runOne(n,a,b){
-  let rounds=0;
+  if (a === b) return 0;
+  let rounds = 0;
   while(true){
     rounds++;
-
-    const aMove = Math.random()<0.5?1:-1;
-    const bMove = Math.random()<0.5?1:-1;
-
-    const newA = mod(a+aMove,n);
-    const newB = mod(b+bMove,n);
-
-    // Meet if same vertex or crossed
-    if(newA===newB || (newA===b && newB===a)) return rounds;
-
-    a=newA; b=newB;
+    const oldA = a, oldB = b;
+    const newA = mod(a + (Math.random()<0.5 ? 1 : -1), n);
+    const newB = mod(b + (Math.random()<0.5 ? 1 : -1), n);
+    if(newA === newB || (newA === oldB && newB === oldA)) return rounds;
+    a = newA; b = newB;
+    if (rounds > 1000000) return rounds;
   }
 }
 
-function mean(a){return a.reduce((s,x)=>s+x,0)/a.length;}
-function median(a){
-  const s=[...a].sort((x,y)=>x-y);
-  const m=Math.floor(s.length/2);
-  return s.length%2? s[m] : (s[m-1]+s[m])/2;
+function resizeCanvasToDisplaySize(cnv, context){
+  const rect = cnv.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const width = Math.max(1, Math.round(rect.width * dpr));
+  const height = Math.max(1, Math.round(rect.height * dpr));
+  if (cnv.width !== width || cnv.height !== height) {
+    cnv.width = width; cnv.height = height;
+  }
+  context.setTransform(dpr,0,0,dpr,0,0);
+  return {w:rect.width,h:rect.height};
 }
 
-/* -------------------- Drawing -------------------- */
-function drawPolygon(n,a,b,antsPos){
-  const W=canvas.width,H=canvas.height;
-  ctx.clearRect(0,0,W,H);
+function computeVerts(n,w,h){
+  const cx=w/2, cy=h/2;
+  const R=Math.min(w,h)/2 - 44;
+  return Array.from({length:n},(_,i)=>{
+    const theta = -Math.PI/2 + i*(2*Math.PI/n);
+    return [cx + R*Math.cos(theta), cy + R*Math.sin(theta)];
+  });
+}
+function interp(p,q,t){ return [p[0]+(q[0]-p[0])*t, p[1]+(q[1]-p[1])*t]; }
 
-  const cx=W/2, cy=H/2, R=Math.min(W,H)/2-40;
-  const verts=[];
+function drawPolygon(antsPos=currentAnts){
+  const {n,a,b}=getSettings();
+  const {w,h}=resizeCanvasToDisplaySize(canvas,ctx);
+  const verts = computeVerts(n,w,h);
+  currentVerts = verts;
+  ctx.clearRect(0,0,w,h);
 
-  for(let i=0;i<n;i++){
-    const θ=-Math.PI/2 + i*(2*Math.PI/n);
-    verts.push([cx+R*Math.cos(θ), cy+R*Math.sin(θ)]);
+  const cx=w/2, cy=h/2;
+  const glow=ctx.createRadialGradient(cx,cy,20,cx,cy,Math.min(w,h)/2);
+  glow.addColorStop(0,'rgba(103,232,249,.10)');
+  glow.addColorStop(1,'rgba(2,6,23,.0)');
+  ctx.fillStyle=glow; ctx.fillRect(0,0,w,h);
+
+  if ($('showTrails').checked && trails.length){
+    trails.slice(-80).forEach((tr,i)=>{
+      const alpha = (i+1)/80 * .22;
+      ctx.strokeStyle = tr.color.replace('ALPHA', alpha.toFixed(3));
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(tr.from[0],tr.from[1]); ctx.lineTo(tr.to[0],tr.to[1]); ctx.stroke();
+    });
   }
 
-  // Edges
   ctx.beginPath();
-  for(let i=0;i<n;i++){
-    const [x,y]=verts[i];
-    if(i===0) ctx.moveTo(x,y);
-    else ctx.lineTo(x,y);
-  }
+  verts.forEach(([x,y],i)=> i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
   ctx.closePath();
-  ctx.strokeStyle='rgba(125,211,252,0.55)';
-  ctx.lineWidth=2;
-  ctx.stroke();
+  ctx.strokeStyle='rgba(103,232,249,.58)'; ctx.lineWidth=2.4; ctx.stroke();
+  ctx.shadowColor='rgba(103,232,249,.55)'; ctx.shadowBlur=12; ctx.stroke(); ctx.shadowBlur=0;
 
-  // Vertices
-  for(let i=0;i<n;i++){
-    const [x,y]=verts[i];
-    ctx.beginPath();
-    ctx.arc(x,y,5,0,Math.PI*2);
-    ctx.fillStyle='rgba(255,255,255,0.25)';
+  verts.forEach(([x,y],i)=>{
+    ctx.beginPath(); ctx.arc(x,y, i===a||i===b ? 6.8 : 4.7, 0, Math.PI*2);
+    ctx.fillStyle = i===a ? 'rgba(251,113,133,.95)' : i===b ? 'rgba(163,230,53,.95)' : 'rgba(226,232,240,.38)';
     ctx.fill();
-  }
+    if(n<=24){ ctx.fillStyle='rgba(226,232,240,.78)'; ctx.font='700 11px Inter, sans-serif'; ctx.textAlign='center'; ctx.fillText(i, x, y-10); }
+  });
 
   if(!antsPos) return;
-
-  const interp=(p,q,t)=>[p[0]+(q[0]-p[0])*t, p[1]+(q[1]-p[1])*t];
-
-  function drawAnt(color, triple){
-    const [vStart, vEnd, prog] = triple;
-    const pos = interp(verts[vStart], verts[vEnd], prog);
-    ctx.beginPath();
-    ctx.arc(pos[0],pos[1],8,0,Math.PI*2);
-    ctx.fillStyle=color;
-    ctx.fill();
+  function ant(color, outline, triple, label){
+    const [start,end,t]=triple;
+    const pos = interp(verts[start], verts[end], t);
+    ctx.shadowColor=color; ctx.shadowBlur=18;
+    ctx.beginPath(); ctx.arc(pos[0],pos[1],10.5,0,Math.PI*2); ctx.fillStyle=color; ctx.fill();
+    ctx.shadowBlur=0; ctx.lineWidth=2.5; ctx.strokeStyle=outline; ctx.stroke();
+    ctx.fillStyle='#020617'; ctx.font='950 10px Inter, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(label,pos[0],pos[1]+.5);
   }
-
-  drawAnt('red', antsPos[0]);
-  drawAnt('lime', antsPos[1]);
+  ant('#fb7185','#ffe4e6',antsPos[0],'A');
+  ant('#a3e635','#ecfccb',antsPos[1],'B');
 }
 
-/* -------------------- Histogram -------------------- */
-function drawHistogram(data) {
-  const cutoff = parseInt($('cutoff').value) || 50;
-
-  // Make the histogram canvas automatically a bit wider
-  const parentW = histCanvas.parentElement.clientWidth;
-  const W = histCanvas.width = Math.max(760, parentW - 20);
-  const H = histCanvas.height = 260;
-
-  hctx.clearRect(0, 0, W, H);
-  if (!data.length) return;
-
-  const bins = 20;
-  const binWidth = cutoff / bins;
-
-  // Count frequencies normally and ignore overflow
-  const freq = new Array(bins).fill(0);
-
-  for (const v of data) {
-    if (v <= cutoff) {
-      const idx = Math.min(bins - 1, Math.floor(v / binWidth));
-      freq[idx]++;
-    }
+function drawHistogram(data=cumulativeResults){
+  const {w,h}=resizeCanvasToDisplaySize(histCanvas,hctx);
+  hctx.clearRect(0,0,w,h);
+  hctx.fillStyle='rgba(2,6,23,.30)'; hctx.fillRect(0,0,w,h);
+  const left=58, right=18, top=34, bottom=42;
+  const plotW=w-left-right, plotH=h-top-bottom;
+  hctx.strokeStyle='rgba(148,163,184,.16)'; hctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const y=top+plotH*(i/4); hctx.beginPath(); hctx.moveTo(left,y); hctx.lineTo(w-right,y); hctx.stroke();
   }
-
-  const total = data.length;
-  const proportions = freq.map(f => f / total);
-  const maxProp = Math.max(...proportions);
-
-  const leftPadding = 55;  // space for y-axis labels
-  const bottomPadding = 35;
-  const topPadding = 25;
-
-  const usableHeight = H - bottomPadding - topPadding;
-  const usableWidth = W - leftPadding - 10;
-
-  // --- Background grid ---
-  hctx.strokeStyle = 'rgba(255,255,255,0.10)';
-  hctx.lineWidth = 1.5;
-  for (let p = 0; p <= 1; p += 0.25) {
-    const y = topPadding + usableHeight * (1 - p);
-    hctx.beginPath();
-    hctx.moveTo(leftPadding, y);
-    hctx.lineTo(W - 10, y);
-    hctx.stroke();
-
-    // y-axis label
-    hctx.fillStyle = 'rgba(255,255,255,0.75)';
-    hctx.font = '11px sans-serif';
-    hctx.textAlign = 'right';
-    hctx.fillText(p.toFixed(2), leftPadding - 8, y + 3);
+  hctx.fillStyle='rgba(226,232,240,.88)'; hctx.font='800 14px Inter, sans-serif'; hctx.textAlign='center';
+  hctx.fillText('Rounds Distribution', w/2, 22);
+  if(!data.length){
+    hctx.fillStyle='rgba(148,163,184,.86)'; hctx.font='800 16px Inter, sans-serif'; hctx.fillText('Run simulations to build the histogram.', w/2, h/2);
+    return;
   }
-
-  // --- Neon gradient for bars ---
-  const gradient = hctx.createLinearGradient(leftPadding, 0, W, 0);
-  gradient.addColorStop(0.0, '#00eaff');
-  gradient.addColorStop(0.5, '#7b5bff');
-  gradient.addColorStop(1.0, '#ff00e0');
-
-  const barWidth = usableWidth / bins - 5;
-
-  // --- Draw bars ---
-  for (let i = 0; i < bins; i++) {
-    const p = proportions[i];
-    const barH = (p / maxProp) * usableHeight;
-    const x = leftPadding + i * (usableWidth / bins) + 2;
-    const y = topPadding + usableHeight - barH;
-
-    hctx.fillStyle = gradient;
-
-    // Rounded rectangle bars
-    const r = 6;
-    hctx.beginPath();
-    hctx.moveTo(x + r, y);
-    hctx.lineTo(x + barWidth - r, y);
-    hctx.quadraticCurveTo(x + barWidth, y, x + barWidth, y + r);
-    hctx.lineTo(x + barWidth, y + barH - r);
-    hctx.quadraticCurveTo(x + barWidth, y + barH, x + barWidth - r, y + barH);
-    hctx.lineTo(x + r, y + barH);
-    hctx.quadraticCurveTo(x, y + barH, x, y + barH - r);
-    hctx.lineTo(x, y + r);
-    hctx.quadraticCurveTo(x, y, x + r, y);
-    hctx.fill();
-  }
-
-  // --- X-axis ticks and labels ---
-  hctx.fillStyle = 'rgba(255,255,255,0.85)';
-  hctx.font = '11px sans-serif';
-  hctx.textAlign = 'center';
-
-  for (let i = 0; i <= bins; i += 2) {
-    const x = leftPadding + (usableWidth * (i / bins));
-    const value = Math.round(i * binWidth);
-    hctx.fillText(value, x, H - 10);
-  }
-
-  // --- Axis labels ---
-  // X-axis: Rounds
-  hctx.fillStyle = 'rgba(255,255,255,0.9)';
-  hctx.font = '13px sans-serif';
-  hctx.textAlign = 'center';
-  hctx.fillText("Rounds", leftPadding + usableWidth / 2, H - 5);
-
-  // Y-axis: Proportion
-  hctx.save();
-  hctx.translate(18, H / 2);
-  hctx.rotate(-Math.PI / 2);
-  hctx.fillText("Proportion", 0, 0);
-  hctx.restore();
-
-  // --- Title ---
-  hctx.fillStyle = '#7dd3ff';
-  hctx.font = '17px sans-serif';
-  hctx.textAlign = 'center';
-  hctx.shadowColor = '#00eaff';
-  hctx.shadowBlur = 15;
-  hctx.fillText("Rounds Distribution", W / 2, 18);
-  hctx.shadowBlur = 0;
+  const cutoff=Math.max(5, parseInt($('cutoff').value)||50);
+  const bins=24;
+  const freq=new Array(bins+1).fill(0);
+  data.forEach(v=>{ const idx = v>cutoff ? bins : Math.min(bins-1, Math.floor(v/cutoff*bins)); freq[idx]++; });
+  const maxF=Math.max(...freq,1);
+  const barGap=3;
+  const bw=plotW/(bins+1)-barGap;
+  const grad=hctx.createLinearGradient(left,0,w-right,0);
+  grad.addColorStop(0,'#67e8f9'); grad.addColorStop(.55,'#a78bfa'); grad.addColorStop(1,'#f472b6');
+  freq.forEach((f,i)=>{
+    const bh=(f/maxF)*plotH;
+    const x=left+i*(plotW/(bins+1))+barGap/2;
+    const y=top+plotH-bh;
+    hctx.fillStyle=i===bins?'rgba(251,191,36,.92)':grad;
+    roundRect(hctx,x,y,bw,bh,5); hctx.fill();
+  });
+  hctx.fillStyle='rgba(203,213,225,.90)'; hctx.font='750 11px Inter, sans-serif'; hctx.textAlign='center';
+  for(let i=0;i<=bins;i+=4){ const x=left+i*(plotW/(bins+1)); hctx.fillText(i===bins?`>${cutoff}`:Math.round(i/bins*cutoff),x,h-16); }
+  hctx.save(); hctx.translate(18,h/2); hctx.rotate(-Math.PI/2); hctx.fillText('Frequency',0,0); hctx.restore();
+  hctx.fillText('Rounds',left+plotW/2,h-4);
 }
+function roundRect(c,x,y,w,h,r){ r=Math.min(r,w/2,h/2); c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
 
-
-/* -------------------- Stats Panel -------------------- */
-function updateStats(results){
+function updateStats(){
+  const results=cumulativeResults;
   $('lastRun').textContent = results.at(-1) ?? '—';
-  $('mean').textContent = results.length ? mean(results).toFixed(3) : '—';
-  $('median').textContent = results.length ? median(results).toFixed(3) : '—';
+  $('mean').textContent = results.length ? fmt(mean(results)) : '—';
+  $('median').textContent = results.length ? fmt(median(results)) : '—';
   $('minmax').textContent = results.length ? `${Math.min(...results)} / ${Math.max(...results)}` : '—';
-  $('total').textContent = results.length;
-
-  const tbody=$('histBody');
-  tbody.innerHTML='';
-  const start=Math.max(0, results.length-200);
-
+  $('total').textContent = results.length.toLocaleString();
+  const cutoff=Math.max(5, parseInt($('cutoff').value)||50);
+  const last=results.at(-1)||0;
+  $('progressBar').style.width = `${Math.min(100, last/cutoff*100)}%`;
+  const tbody=$('histBody'); tbody.innerHTML='';
+  const start=Math.max(0, results.length-150);
   for(let i=start;i<results.length;i++){
-    const tr=document.createElement('tr');
-    tr.innerHTML=`<td>${i+1}</td><td>${results[i]}</td>`;
-    tbody.appendChild(tr);
+    const tr=document.createElement('tr'); tr.innerHTML=`<td>${(i+1).toLocaleString()}</td><td>${results[i]}</td>`; tbody.appendChild(tr);
   }
-
   drawHistogram(results);
+  updateSetupText();
+}
+function updateSetupText(){ const {n,a,b}=getSettings(); $('setupText').textContent = `n = ${n}, A starts at ${a}, B starts at ${b}`; }
+
+function runBatch(count){
+  if(animating) return;
+  const {n,a,b}=getSettings();
+  for(let i=0;i<count;i++) cumulativeResults.push(runOne(n,a,b));
+  $('statusText').textContent = `Added ${count.toLocaleString()} simulations.`;
+  updateStats(); drawPolygon();
 }
 
-/* -------------------- Animation -------------------- */
 async function animateSim(){
-  const n = parseInt($('nSides').value)||5;
-  const startA = parseInt($('startA').value)||0;
-  const startB = $('autoOpp').checked ? oppositeIndex(n,startA) : startA;
-
-  let a=startA, b=startB;
-  let rounds=0;
-
-  drawPolygon(n,a,b,[[a,a,1],[b,b,1]]);
-
+  if(animating) return;
+  animating=true; $('animate').disabled=true; $('statusText').textContent='Animating...';
+  const {n,a:sa,b:sb}=getSettings();
+  let a=sa,b=sb,rounds=0; trails=[];
+  currentAnts=[[a,a,1],[b,b,1]]; drawPolygon(currentAnts);
+  if(a===b){ cumulativeResults.push(0); updateStats(); animating=false; $('animate').disabled=false; return; }
   while(true){
     rounds++;
-
-    const aMove = Math.random()<0.5?1:-1;
-    const bMove = Math.random()<0.5?1:-1;
-
-    const newA = mod(a+aMove,n);
-    const newB = mod(b+bMove,n);
-
-    // Interpolate
-    const steps=20;
-    for(let s=1;s<=steps;s++){
-      drawPolygon(n,a,b,[
-        [a,newA,s/steps],
-        [b,newB,s/steps]
-      ]);
-      await new Promise(r=>requestAnimationFrame(r));
+    const oldA=a, oldB=b;
+    const newA=mod(a+(Math.random()<0.5?1:-1),n);
+    const newB=mod(b+(Math.random()<0.5?1:-1),n);
+    const frames=Math.max(6, Math.round(80 - parseInt($('speed').value)));
+    for(let s=1;s<=frames;s++){
+      const t=s/frames;
+      currentAnts=[[oldA,newA,t],[oldB,newB,t]];
+      drawPolygon(currentAnts);
+      await sleep(16);
     }
-
-    // Meeting?
-    if(newA===newB || (newA===b && newB===a)){
-      cumulativeResults.push(rounds);
-      updateStats(cumulativeResults);
-      return;
+    const v=currentVerts;
+    if(v[oldA]&&v[newA]) trails.push({from:v[oldA],to:v[newA],color:'rgba(251,113,133,ALPHA)'});
+    if(v[oldB]&&v[newB]) trails.push({from:v[oldB],to:v[newB],color:'rgba(163,230,53,ALPHA)'});
+    if(newA===newB || (newA===oldB && newB===oldA)){
+      cumulativeResults.push(rounds); updateStats();
+      $('statusText').textContent=`Met after ${rounds} round${rounds===1?'':'s'}.`;
+      currentAnts=[[newA,newA,1],[newB,newB,1]]; drawPolygon(currentAnts);
+      animating=false; $('animate').disabled=false; return;
     }
-
     a=newA; b=newB;
   }
 }
+function resetAll(){ cumulativeResults=[]; trails=[]; currentAnts=null; updateStats(); drawPolygon(); $('statusText').textContent='Reset.'; }
+function savePNG(){ const link=document.createElement('a'); link.download='ants-on-polygon.png'; link.href=canvas.toDataURL('image/png'); link.click(); }
 
-/* -------------------- UI -------------------- */
-$('btn1').onclick=()=>{
-  const n=parseInt($('nSides').value),a=parseInt($('startA').value),
-  b=$('autoOpp').checked?oppositeIndex(n,a):a;
-  cumulativeResults.push(runOne(n,a,b));
-  updateStats(cumulativeResults);
-};
+$('btn1').onclick=()=>runBatch(1); $('btn10').onclick=()=>runBatch(10); $('btn50').onclick=()=>runBatch(50); $('btn1000').onclick=()=>runBatch(1000);
+$('btnCustom').onclick=()=>runBatch(Math.max(1, Math.min(100000, parseInt($('batchSize').value)||5000)));
+$('animate').onclick=animateSim; $('reset').onclick=resetAll; $('savePng').onclick=savePNG;
+['nSides','startA','startB','autoOpp'].forEach(id=>$(id).addEventListener('input',()=>{ cumulativeResults=[]; trails=[]; currentAnts=null; updateStats(); drawPolygon(); }));
+$('cutoff').addEventListener('input',()=>drawHistogram());
+$('showTrails').addEventListener('change',()=>drawPolygon());
+window.addEventListener('resize',()=>{ drawPolygon(); drawHistogram(); });
+document.addEventListener('keydown',e=>{ if(e.code==='Space'){ e.preventDefault(); animateSim(); } if(e.key.toLowerCase()==='r') resetAll(); });
 
-$('btn10').onclick=()=>{
-  const n=parseInt($('nSides').value),a=parseInt($('startA').value),
-  b=$('autoOpp').checked?oppositeIndex(n,a):a;
-  for(let i=0;i<10;i++) cumulativeResults.push(runOne(n,a,b));
-  updateStats(cumulativeResults);
-};
-
-$('btn50').onclick=()=>{
-  const n=parseInt($('nSides').value),a=parseInt($('startA').value),
-  b=$('autoOpp').checked?oppositeIndex(n,a):a;
-  for(let i=0;i<50;i++) cumulativeResults.push(runOne(n,a,b));
-  updateStats(cumulativeResults);
-};
-
-$('btn1000').onclick=()=>{
-  const n=parseInt($('nSides').value),a=parseInt($('startA').value),
-  b=$('autoOpp').checked?oppositeIndex(n,a):a;
-  for(let i=0;i<1000;i++) cumulativeResults.push(runOne(n,a,b));
-  updateStats(cumulativeResults);
-};
-
-$('animate').onclick=animateSim;
-
-$('reset').onclick=()=>{
-  cumulativeResults=[];
-  updateStats(cumulativeResults);
-  init();
-};
-
-$('nSides').addEventListener('change',()=>{cumulativeResults=[];updateStats([]);init();});
-
-/* -------------------- Initialization -------------------- */
-function init(){
-  const n=parseInt($('nSides').value)||5;
-  const a=parseInt($('startA').value)||0;
-  const b=$('autoOpp').checked?oppositeIndex(n,a):a;
-  drawPolygon(n,a,b);
-}
-
-window.addEventListener('resize',()=>{
-  canvas.width = Math.min(700,Math.max(420,Math.floor(window.innerWidth*0.55)));
-  canvas.height=340;
-  init();
-});
-
-canvas.width=Math.min(700,Math.max(420,Math.floor(window.innerWidth*0.55)));
-canvas.height=340;
-init();
-
+updateStats(); drawPolygon();
+if(window.MathJax) MathJax.typesetPromise?.();
 </script>
 </body>
 </html>
