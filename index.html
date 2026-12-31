@@ -6,8 +6,7 @@
 <title>Ants on a Polygon — Random Walk Lab</title>
 <script>
 window.MathJax = {
-  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
-  startup: { typeset: false }
+  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }
 };
 </script>
 <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
@@ -133,11 +132,13 @@ th,td{padding:8px 10px; border-bottom:1px solid rgba(148,163,184,.14); font-size
 @media(max-width:920px){.grid{grid-template-columns:1fr}.control-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#polyCanvas{height:360px}.hero::after{display:none}}
 @media(max-width:560px){.container{width:94vw;padding-top:14px}.control-grid{grid-template-columns:1fr}.button-row button{flex:1 1 42%}.stat-grid{grid-template-columns:1fr}#polyCanvas{height:310px}.canvas-caption{align-items:flex-start; flex-direction:column}}
 </style>
+<link rel="icon" type="image/png" href="https://pcox44.github.io/math/favicon.png">
+<style>.coxhome{display:inline-block;margin-bottom:12px;color:inherit;font-weight:800;text-underline-offset:3px;position:relative;z-index:2}</style>
 </head>
 <body>
 <div class="container">
   <section class="hero">
-    <div class="eyebrow">Interactive Random Walk Lab</div>
+    <a class="coxhome" href="https://pcox44.github.io/math/cool.html">Mr. Cox's Math Stuff</a><div class="eyebrow">Interactive Random Walk Lab</div>
     <h1>Ants on a Polygon</h1>
     <p class="subtitle">Two ants start on vertices of a regular polygon. Each round, each ant randomly walks one edge clockwise or counterclockwise. The simulation stops when they meet at a vertex or pass through each other on an edge.</p>
     <div class="hero-actions">
@@ -185,8 +186,9 @@ th,td{padding:8px 10px; border-bottom:1px solid rgba(148,163,184,.14); font-size
         <div class="stat-card"><div class="label">Last run</div><div class="value" id="lastRun">—</div></div>
         <div class="stat-card"><div class="label">Total sims</div><div class="value" id="total">0</div></div>
         <div class="stat-card"><div class="label">Mean rounds</div><div class="value" id="mean">—</div></div>
+        <div class="stat-card"><div class="label">Exact average</div><div class="value" id="exact">—</div></div>
         <div class="stat-card"><div class="label">Median</div><div class="value" id="median">—</div></div>
-        <div class="stat-card wide"><div class="label">Min / Max</div><div class="value" id="minmax">—</div></div>
+        <div class="stat-card"><div class="label">Min / Max</div><div class="value" id="minmax">—</div></div>
       </div>
       <div>
         <div class="small" style="margin-bottom:6px;font-weight:900;">Most recent run relative to histogram cutoff</div>
@@ -200,7 +202,8 @@ th,td{padding:8px 10px; border-bottom:1px solid rgba(148,163,184,.14); font-size
     <section class="card explain">
       <h2>What is happening?</h2>
       <p>This is a random walk on a cycle graph. Each ant independently chooses left or right every round. They meet if they land on the same vertex, and they also count as meeting if they swap positions across one edge during the same round.</p>
-      <p>Try changing the number of sides. Larger polygons usually take longer, and the histogram shows the distribution of stopping times.</p>
+      <p>Only the gap between the ants matters. Each round it shrinks by 2, stays the same, or grows by 2, with chances 1/4, 1/2, and 1/4. That turns the average wait into a system of linear equations, one for each gap, and the page solves it to get the exact average.</p>
+      <p><strong>Try this:</strong> put the ants next to each other on polygons with 3, 5, 7, and 9 sides and compare the exact averages. Then keep the polygon fixed and move ant B around. If you double the number of sides and keep the ants opposite, about how many times longer does it take?</p>
       <div class="formula">
         \[
           A_{t+1}=A_t\pm1\pmod n, \qquad B_{t+1}=B_t\pm1\pmod n
@@ -250,6 +253,18 @@ function getSettings(){
   return {n,a,b};
 }
 
+// Exact average number of rounds. Only the gap between the ants matters: each round it
+// changes by -2, 0, or +2 with chances 1/4, 1/2, 1/4. Solve E(d) = 1 + average of the next E's.
+function exactMean(n,a,b){
+  const d0=mod(b-a,n); if(d0===0) return 0;
+  const idx=[], at={}; for(let d=1;d<n;d++){ at[d]=idx.length; idx.push(d); }
+  const N=idx.length, M=idx.map((d,i)=>{ const row=new Float64Array(N+1); row[i]=1; row[N]=1;
+    for(const [s,p] of [[0,.5],[2,.25],[-2,.25]]){ const swap=(d===1&&s===-2)||(d===n-1&&s===2); const e=mod(d+s,n); if(!swap&&e!==0) row[at[e]]-=p; } return row; });
+  for(let c=0;c<N;c++){ let p=c; for(let r=c+1;r<N;r++) if(Math.abs(M[r][c])>Math.abs(M[p][c])) p=r; [M[c],M[p]]=[M[p],M[c]];
+    for(let r=0;r<N;r++) if(r!==c&&M[r][c]){ const f=M[r][c]/M[c][c]; for(let k=c;k<=N;k++) M[r][k]-=f*M[c][k]; } }
+  return M[at[d0]][N]/M[at[d0]][at[d0]];
+}
+let exactKey='', exactVal=0;
 function runOne(n,a,b){
   if (a === b) return 0;
   let rounds = 0;
@@ -370,6 +385,7 @@ function drawHistogram(data=cumulativeResults){
   for(let i=0;i<=bins;i+=4){ const x=left+i*(plotW/(bins+1)); hctx.fillText(i===bins?`>${cutoff}`:Math.round(i/bins*cutoff),x,h-16); }
   hctx.save(); hctx.translate(18,h/2); hctx.rotate(-Math.PI/2); hctx.fillText('Frequency',0,0); hctx.restore();
   hctx.fillText('Rounds',left+plotW/2,h-4);
+  if(exactVal<=cutoff){ const x=left+exactVal/cutoff*bins*(plotW/(bins+1)); hctx.strokeStyle='#fbbf24'; hctx.lineWidth=2.5; hctx.setLineDash([6,5]); hctx.beginPath(); hctx.moveTo(x,top); hctx.lineTo(x,top+plotH); hctx.stroke(); hctx.setLineDash([]); hctx.fillStyle='#fbbf24'; hctx.textAlign='left'; hctx.fillText('exact average '+fmt(exactVal,2),x+7,top+12); }
 }
 function roundRect(c,x,y,w,h,r){ r=Math.min(r,w/2,h/2); c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
 
@@ -378,8 +394,9 @@ function updateStats(){
   $('lastRun').textContent = results.at(-1) ?? '—';
   $('mean').textContent = results.length ? fmt(mean(results)) : '—';
   $('median').textContent = results.length ? fmt(median(results)) : '—';
-  $('minmax').textContent = results.length ? `${Math.min(...results)} / ${Math.max(...results)}` : '—';
+  $('minmax').textContent = results.length ? `${results.reduce((a,b)=>Math.min(a,b))} / ${results.reduce((a,b)=>Math.max(a,b))}` : '—';
   $('total').textContent = results.length.toLocaleString();
+  { const {n,a,b}=getSettings(), key=[n,a,b].join(); if(key!==exactKey){ exactKey=key; exactVal=exactMean(n,a,b); } $('exact').textContent=fmt(exactVal); }
   const cutoff=Math.max(5, parseInt($('cutoff').value)||50);
   const last=results.at(-1)||0;
   $('progressBar').style.width = `${Math.min(100, last/cutoff*100)}%`;
@@ -442,10 +459,9 @@ $('animate').onclick=animateSim; $('reset').onclick=resetAll; $('savePng').oncli
 $('cutoff').addEventListener('input',()=>drawHistogram());
 $('showTrails').addEventListener('change',()=>drawPolygon());
 window.addEventListener('resize',()=>{ drawPolygon(); drawHistogram(); });
-document.addEventListener('keydown',e=>{ if(e.code==='Space'){ e.preventDefault(); animateSim(); } if(e.key.toLowerCase()==='r') resetAll(); });
+document.addEventListener('keydown',e=>{ if(e.target.matches('input,button,select')||e.ctrlKey||e.metaKey) return; if(e.code==='Space'){ e.preventDefault(); animateSim(); } if(e.key.toLowerCase()==='r') resetAll(); });
 
 updateStats(); drawPolygon();
-if(window.MathJax) MathJax.typesetPromise?.();
 </script>
 </body>
 </html>
